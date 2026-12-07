@@ -16,10 +16,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app/ app/
 COPY src/ src/
 
-# These stay empty in the image -- you mount or populate them at runtime
-# rather than baking PDFs/embeddings into the image itself.
 RUN mkdir -p data/pdfs data/extracted/images vectorstore
 
-EXPOSE 8000
-
-CMD ["uvicorn", "app.api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn app.api:app --host 0.0.0.0 --port ${PORT:-10000}"]

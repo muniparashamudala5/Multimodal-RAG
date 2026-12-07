@@ -1,0 +1,157 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multimodal RAG Assistant</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: Inter, Arial, sans-serif;
+            background: #10131b;
+            color: #edf0f7;
+        }
+        .container { max-width: 850px; margin: 50px auto; padding: 20px; }
+        header { margin-bottom: 30px; }
+        h1 { margin-bottom: 8px; }
+        .muted { color: #9ba6b8; }
+        .panel {
+            background: #1a2030;
+            border: 1px solid #30394c;
+            border-radius: 14px;
+            padding: 22px;
+            margin-bottom: 20px;
+        }
+        input, button {
+            font: inherit;
+            border-radius: 8px;
+            padding: 12px;
+        }
+        input[type=file], input[type=text] {
+            width: 100%;
+            background: #111725;
+            color: white;
+            border: 1px solid #39445a;
+        }
+        button {
+            background: #8b5cf6;
+            color: white;
+            border: 0;
+            cursor: pointer;
+            margin-top: 12px;
+            font-weight: 600;
+        }
+        button:disabled { opacity: .5; cursor: wait; }
+        #answer {
+            white-space: pre-wrap;
+            line-height: 1.7;
+            margin-top: 18px;
+        }
+        #sources { color: #b8c3d6; font-size: 14px; }
+        .status { margin-top: 12px; color: #a9b6ca; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>Multimodal RAG Assistant</h1>
+        <p class="muted">Upload PDF documents and ask questions about their text, charts and images.</p>
+    </header>
+
+    <section class="panel">
+        <h3>1. Upload a PDF</h3>
+        <input id="pdf" type="file" accept=".pdf,application/pdf">
+        <button id="uploadBtn" onclick="uploadPDF()">Upload and index</button>
+        <div class="status" id="uploadStatus"></div>
+    </section>
+
+    <section class="panel">
+        <h3>2. Ask a question</h3>
+        <input id="question" type="text"
+               placeholder="Ask something about your uploaded PDF..."
+               onkeydown="if(event.key==='Enter') askQuestion()">
+        <button id="askBtn" onclick="askQuestion()">Ask</button>
+        <div class="status" id="askStatus"></div>
+        <div id="answer"></div>
+        <div id="sources"></div>
+    </section>
+</div>
+
+<script>
+async function uploadPDF() {
+    const file = document.getElementById("pdf").files[0];
+    const status = document.getElementById("uploadStatus");
+    const button = document.getElementById("uploadBtn");
+
+    if (!file) {
+        status.textContent = "Please select a PDF first.";
+        return;
+    }
+
+    const form = new FormData();
+    form.append("file", file);
+
+    button.disabled = true;
+    status.textContent = "Uploading and indexing PDF. This may take a while...";
+
+    try {
+        const response = await fetch("/ingest", {
+            method: "POST",
+            body: form
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Upload failed");
+
+        status.textContent =
+            `Indexed ${data.filename}: ${data.text_chunks_indexed} text chunks and ${data.images_indexed} images.`;
+    } catch (error) {
+        status.textContent = "Error: " + error.message;
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function askQuestion() {
+    const question = document.getElementById("question").value.trim();
+    const status = document.getElementById("askStatus");
+    const answer = document.getElementById("answer");
+    const sources = document.getElementById("sources");
+    const button = document.getElementById("askBtn");
+
+    if (!question) {
+        status.textContent = "Please enter a question.";
+        return;
+    }
+
+    button.disabled = true;
+    status.textContent = "Searching documents and generating answer...";
+    answer.textContent = "";
+    sources.textContent = "";
+
+    try {
+        const response = await fetch("/ask", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Request failed");
+
+        answer.textContent = data.answer || "No answer returned.";
+        sources.textContent = "Sources: " +
+            (data.sources || []).map(s =>
+                `${s.source}, page ${s.page} (${s.type})`
+            ).join(" · ");
+        status.textContent = "Completed.";
+    } catch (error) {
+        status.textContent = "Error: " + error.message;
+    } finally {
+        button.disabled = false;
+    }
+}
+</script>
+</body>
+</html>

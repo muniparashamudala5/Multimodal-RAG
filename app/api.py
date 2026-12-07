@@ -4,6 +4,8 @@ uploaded files to the right folder, and calls into src/pipeline.py for
 all the actual logic. Keeping the API this thin means you could swap
 FastAPI for a CLI or a Streamlit app without touching src/ at all.
 """
+from pathlib import Path
+from fastapi.responses import FileResponse
 
 import shutil
 import sys
@@ -26,7 +28,9 @@ app = FastAPI(
 
 @app.get("/")
 def root():
-    return {"message": "Multimodal RAG API is running. Visit /docs for the interactive API."}
+    return FileResponse(
+        Path(__file__).parent / "static" / "index.html"
+    )
 
 
 @app.get("/health")

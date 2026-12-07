@@ -16,11 +16,21 @@ load_dotenv()
 # Path(__file__).resolve() gives us the absolute path of THIS file, and
 # .parent twice walks up from src/config.py -> src/ -> project root.
 # That way the paths below work no matter where you run the scripts from.
+# --- Paths -------------------------------------------------------------
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-PDF_DIR = PROJECT_ROOT / "data" / "pdfs"
-EXTRACTED_IMAGES_DIR = PROJECT_ROOT / "data" / "extracted" / "images"
-VECTORSTORE_DIR = PROJECT_ROOT / "vectorstore"
+# Local development uses the project directory.
+# Render will set DATA_ROOT=/var/data.
+DATA_ROOT = Path(os.getenv("DATA_ROOT", str(PROJECT_ROOT)))
+
+PDF_DIR = DATA_ROOT / "data" / "pdfs"
+EXTRACTED_IMAGES_DIR = DATA_ROOT / "data" / "extracted" / "images"
+VECTORSTORE_DIR = DATA_ROOT / "vectorstore"
+
+PDF_DIR.mkdir(parents=True, exist_ok=True)
+EXTRACTED_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+VECTORSTORE_DIR.mkdir(parents=True, exist_ok=True)
 
 # --- Chunking ------------------------------------------------------------
 # These control how we split page text into smaller pieces before
