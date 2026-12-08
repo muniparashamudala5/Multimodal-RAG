@@ -73,7 +73,8 @@ def home():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", **vectorstore.stats(), "max_pages": MAX_PAGES}
+    return {"status": "ok", **vectorstore.stats(), "max_pages": MAX_PAGES,
+            "llm_configured": bool(OPENAI_API_KEY)}
 
 
 @app.post("/ingest")
