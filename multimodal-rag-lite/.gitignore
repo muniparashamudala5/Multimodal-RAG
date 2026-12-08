@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
+.env
+.cache/
+
+# Generated while the app runs - never commit these
+data/pdfs/*
+!data/pdfs/.gitkeep
+data/images/*
+!data/images/.gitkeep
+vectorstore/*
+!vectorstore/.gitkeep

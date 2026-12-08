@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multimodal RAG Assistant</title>
+<style>
+  :root { --bg:#0f1220; --card:#181c30; --line:#2a2f4a; --text:#e8eaf6; --muted:#9aa0c0; --accent:#8b5cf6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { margin:0 0 6px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:20px; }
+  h2 { margin:0 0 14px; font-size:18px; }
+  input[type=file], input[type=text] { width:100%; padding:12px; background:var(--bg); color:var(--text);
+    border:1px solid var(--line); border-radius:10px; font:inherit; }
+  button { margin-top:12px; padding:11px 18px; border:0; border-radius:10px; background:var(--accent);
+    color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .status { margin-top:12px; color:var(--muted); min-height:1.4em; }
+  .error { color:#fca5a5; }
+  #answer { white-space:pre-wrap; margin-top:16px; }
+  .chips span { display:inline-block; margin:8px 6px 0 0; padding:3px 10px; border:1px solid var(--line);
+    border-radius:999px; color:var(--muted); font-size:14px; }
+  .images { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px; margin-top:14px; }
+  .images figure { margin:0; }
+  .images img { width:100%; border-radius:8px; border:1px solid var(--line); background:#fff; }
+  .images figcaption { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Multimodal RAG Assistant</h1>
+  <p class="sub">Upload a short PDF, then ask questions. Answers cite the page they came from and show that page's images.</p>
+
+  <section class="card">
+    <h2>1. Upload a PDF</h2>
+    <input id="file" type="file" accept="application/pdf">
+    <button id="uploadBtn">Upload and index</button>
+    <div id="uploadStatus" class="status"></div>
+  </section>
+
+  <section class="card">
+    <h2>2. Ask a question</h2>
+    <input id="question" type="text" placeholder="What is this document about?">
+    <button id="askBtn">Ask</button>
+    <div id="askStatus" class="status"></div>
+    <div id="answer"></div>
+    <div id="sources" class="chips"></div>
+    <div id="images" class="images"></div>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // Call the API and always return a clear result or a clear error.
+  // The reply is read as text first, so an empty or non-JSON reply (for
+  // example when a server restarts) gives a readable message, not a crash.
+  async function callApi(url, options) {
+    const res = await fetch(url, options);
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { /* not JSON */ }
+    if (!res.ok) throw new Error((data && data.detail) || `Server error (${res.status}). Please try again.`);
+    if (data === null) throw new Error("The server sent an empty reply. It may be restarting. Try again in a minute.");
+    return data;
+  }
+
+  function setStatus(el, message, isError) {
+    el.textContent = message;
+    el.className = "status" + (isError ? " error" : "");
+  }
+
+  $("uploadBtn").onclick = async () => {
+    const file = $("file").files[0];
+    if (!file) return setStatus($("uploadStatus"), "Choose a PDF first.", true);
+    const body = new FormData();
+    body.append("file", file);
+    $("uploadBtn").disabled = true;
+    setStatus($("uploadStatus"), "Indexing... this can take up to a minute on the free server.");
+    try {
+      const data = await callApi("/ingest", { method: "POST", body });
+      setStatus($("uploadStatus"), data.message);
+    } catch (err) {
+      setStatus($("uploadStatus"), err.message, true);
+    } finally {
+      $("uploadBtn").disabled = false;
+    }
+  };
+
+  $("askBtn").onclick = async () => {
+    const question = $("question").value.trim();
+    if (!question) return setStatus($("askStatus"), "Type a question first.", true);
+    $("askBtn").disabled = true;
+    setStatus($("askStatus"), "Thinking...");
+    $("answer").textContent = "";
+    $("sources").replaceChildren();
+    $("images").replaceChildren();
+    try {
+      const data = await callApi("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+      setStatus($("askStatus"), "");
+      $("answer").textContent = data.answer;       // textContent: never run model output as HTML
+      for (const s of data.sources) {
+        const chip = document.createElement("span");
+        chip.textContent = `${s.source}, page ${s.page}`;
+        $("sources").appendChild(chip);
+      }
+      for (const img of data.images) {
+        const figure = document.createElement("figure");
+        const pic = document.createElement("img");
+        pic.src = img.url;
+        pic.alt = `Image from page ${img.page}`;
+        const caption = document.createElement("figcaption");
+        caption.textContent = `Page ${img.page}`;
+        figure.append(pic, caption);
+        $("images").appendChild(figure);
+      }
+    } catch (err) {
+      setStatus($("askStatus"), err.message, true);
+    } finally {
+      $("askBtn").disabled = false;
+    }
+  };
+
+  $("question").addEventListener("keydown", (e) => { if (e.key === "Enter") $("askBtn").click(); });
+</script>
+</body>
+</html>
