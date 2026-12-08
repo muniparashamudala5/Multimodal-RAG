@@ -1,4 +1,5 @@
 # Multimodal RAG Assistant (lightweight)
+https://multimodal-rag-qtwr.onrender.com
 
 Upload a PDF, ask questions, and get answers that cite the page they came
 from, together with the images from those pages. Built to run on a free
