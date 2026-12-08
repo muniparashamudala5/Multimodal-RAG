@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from src import embeddings, pipeline, vectorstore
-from src.config import IMAGES_DIR, MAX_PAGES, MAX_UPLOAD_MB, PDF_DIR, STATIC_DIR
+from src.config import IMAGES_DIR, MAX_PAGES, MAX_UPLOAD_MB, OPENAI_API_KEY, PDF_DIR, STATIC_DIR
 from src.ingest import PdfTooLargeError
 from src.pipeline import NoTextError
 
